@@ -15,7 +15,10 @@ function startMockAnthropic() {
       const j = JSON.parse(body);
       state.requests.push({ system: j.system, user: j.messages[0].content });
       let out;
-      if (j.system.includes('"ideas"')) out = { ideas: [{ title: 'Monsoon latte pour', kind: 'Reel', hook: 'Rain on glass', why: 'Seasonal' }, { title: 'Barista Q&A', kind: 'Nope', hook: 'Ask us', why: '' }] };
+      const report = { strengths: ['Good reviews'], weaknesses: ['No reels'], opportunities: ['Start reels'], elevator_pitch: 'Hello' };
+      if (j.system.includes('"drafts"')) out = { ...report, drafts: [] };
+      else if (j.system.includes('"strategy"')) out = { ...report, strategy: 'Start with weekly reels.' };
+      else if (j.system.includes('"ideas"')) out = { ideas: [{ title: 'Monsoon latte pour', kind: 'Reel', hook: 'Rain on glass', why: 'Seasonal' }, { title: 'Barista Q&A', kind: 'Nope', hook: 'Ask us', why: '' }] };
       else if (j.system.includes('"shots"')) out = { hook: 'Steam rises', script: 'Pour, swirl, sip.', shots: ['Close-up pour', 'Cup on table'], on_screen_text: ['Cold brew season'] };
       else out = { caption: 'Cold brew season is here', hashtags: ['#coldbrew', 'cafelife'], cta: 'Visit this weekend' };
       let text = JSON.stringify(out);

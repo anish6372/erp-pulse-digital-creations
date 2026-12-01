@@ -1,6 +1,37 @@
 // Turns real, observed signals (never invented ones) into a SWOT + outreach strategy,
 // written for Pulse Digital Creations' own sales use - this is the one place in the app
 // that calls an external AI model, kept isolated here rather than scattered through routes.
+const { callJson } = require('./llm');
+
+function validateReport(o) {
+  for (const key of ['strengths', 'weaknesses', 'opportunities']) {
+    if (!Array.isArray(o[key]) || !o[key].every((x) => typeof x === 'string')) {
+      throw new Error(`invalid ${key}`);
+    }
+  }
+  if (typeof o.elevator_pitch !== 'string') throw new Error('invalid elevator_pitch');
+  return o;
+}
+
+function validateStrategy(o) {
+  validateReport(o);
+  if (typeof o.strategy !== 'string' || !o.strategy.trim()) throw new Error('invalid strategy');
+  return o;
+}
+
+function validateHunter(o, contacts) {
+  validateReport(o);
+  if (!Array.isArray(o.drafts)) throw new Error('invalid drafts');
+  const available = { ...contacts, call: contacts.phone };
+  for (const d of o.drafts) {
+    if (!d || !['email', 'instagram', 'linkedin', 'call'].includes(d.channel) || !available[d.channel] ||
+        typeof d.body !== 'string' || !d.body.trim() ||
+        (d.subject != null && typeof d.subject !== 'string')) {
+      throw new Error('invalid draft');
+    }
+  }
+  return o;
+}
 const SYSTEM_PROMPT = `You are a strategist for Pulse Digital Creations, a creative and digital marketing agency specializing in reel/content production, Instagram growth and social media management for cafes, restaurants and similar hospitality businesses.
 
 You will be given real, observed signals about a prospective client's website and Instagram presence. Write a concise, specific SWOT analysis and a tailored outreach strategy that Pulse's sales team can use when pitching this business in person.
@@ -37,41 +68,15 @@ function buildUserMessage({ business_name, website_url, signals, instagram }) {
   return lines.filter(Boolean).join('\n');
 }
 
-async function generateProspectStrategy({ business_name, website_url, signals, instagram }) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    const err = new Error('AI strategy generation is not configured');
-    err.notConfigured = true;
-    throw err;
-  }
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: 'claude-sonnet-5-5',
-      max_tokens: 2000,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: buildUserMessage({ business_name, website_url, signals, instagram }) }],
-    }),
+async function generateProspectStrategy({ userId, ...input }) {
+  return callJson({
+    feature: 'prospect_strategy',
+    system: SYSTEM_PROMPT,
+    user: buildUserMessage(input),
+    validate: validateStrategy,
+    userId,
+    maxTokens: 2000,
   });
-  if (!r.ok) {
-    const detail = await r.text().catch(() => '');
-    const err = new Error('AI request failed: ' + (detail.slice(0, 200) || r.statusText));
-    throw err;
-  }
-  const data = await r.json();
-  const raw = (data.content || []).map((b) => b.text || '').join('').trim();
-  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
-  try {
-    return JSON.parse(cleaned);
-  } catch (e) {
-    // The model didn't return clean JSON - still hand back something usable rather than
-    // failing the whole request, since the written content itself is likely still fine.
-    return { strengths: [], weaknesses: [], opportunities: [], elevator_pitch: '', strategy: raw };
-  }
 }
 
 // ---- Client Hunter: same idea, plus draft first-touch outreach messages per channel ----
@@ -108,46 +113,27 @@ function buildHunterUserMessage({ business_name, niche_label, city, website_url,
     'Channel audit (what we observed about their online presence):',
     JSON.stringify(channels, null, 2),
     '',
-    'Available contact channels - ONLY draft a message for a channel listed here:',
+    'Available contact channels - ONLY draft for channels marked true:',
     JSON.stringify(contacts, null, 2),
   ];
   return lines.filter(Boolean).join('\n');
 }
 
-async function generateHunterReport({ business_name, niche_label, city, website_url, signal, channels, contacts }) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    const err = new Error('AI strategy generation is not configured');
-    err.notConfigured = true;
-    throw err;
-  }
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: 'claude-sonnet-5-5',
-      max_tokens: 2000,
-      system: HUNTER_SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: buildHunterUserMessage({ business_name, niche_label, city, website_url, signal, channels, contacts }) }],
-    }),
+async function generateHunterReport({ userId, contacts, ...input }) {
+  const available = {
+    email: !!contacts.email,
+    instagram: !!contacts.instagram,
+    linkedin: !!contacts.linkedin,
+    call: !!contacts.phone,
+  };
+  return callJson({
+    feature: 'hunter_outreach',
+    system: HUNTER_SYSTEM_PROMPT,
+    user: buildHunterUserMessage({ ...input, contacts: available }),
+    validate: (o) => validateHunter(o, contacts),
+    userId,
+    maxTokens: 2000,
   });
-  if (!r.ok) {
-    const detail = await r.text().catch(() => '');
-    const err = new Error('AI request failed: ' + (detail.slice(0, 200) || r.statusText));
-    throw err;
-  }
-  const data = await r.json();
-  const raw = (data.content || []).map((b) => b.text || '').join('').trim();
-  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
-  try {
-    const parsed = JSON.parse(cleaned);
-    return { strengths: [], weaknesses: [], opportunities: [], elevator_pitch: '', drafts: [], ...parsed };
-  } catch (e) {
-    return { strengths: [], weaknesses: [], opportunities: [], elevator_pitch: '', drafts: [] };
-  }
 }
 
 module.exports = { generateProspectStrategy, generateHunterReport };
