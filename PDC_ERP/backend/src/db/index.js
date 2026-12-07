@@ -734,4 +734,15 @@ function seed() {
 }
 seed();
 
+// AI monitoring columns. Safe to run on every start; existing rows are kept.
+const aiUsageColumns = new Set(db.prepare('PRAGMA table_info(ai_usage)').all().map((c) => c.name));
+for (const [name, type] of [
+  ['latency_ms', 'INTEGER'],
+  ['status', "TEXT NOT NULL DEFAULT 'ok'"],
+  ['cost_usd', 'REAL'],
+  ['prompt_version', 'TEXT'],
+]) {
+  if (!aiUsageColumns.has(name)) db.exec(`ALTER TABLE ai_usage ADD COLUMN ${name} ${type}`);
+}
+
 module.exports = { db, getSetting, setSetting, defaultSettings };

@@ -6,6 +6,7 @@
 //   - a monthly token cap (AI_MONTHLY_TOKEN_CAP) stops runaway spend
 const { db } = require('../db');
 const { now } = require('./datetime');
+const { recordAi } = require('./metrics');
 
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 const API_URL = process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages'; // override only for local tests with a mock server
@@ -41,6 +42,31 @@ function extractJson(text) {
   if (start === -1 || end === -1) throw new Error('no JSON object in reply');
   return JSON.parse(cleaned.slice(start, end + 1));
 }
+let prices = {};
+try{
+  prices = JSON.parse(process.env.AI_PRICES || '{}') || {};
+
+}catch(e){
+  console.error('AI_PRICES is not valid JSON; AI cost will not be recorded');
+
+}
+function estimateCost(model, inputTokens, outputTokens) {
+  const p = prices[model];
+  if (!Number.isFinite(p?.input) || !Number.isFinite(p?.output) || p.input < 0 || p.output < 0) return null;
+  return (inputTokens * p.input + outputTokens * p.output) / 1_000_000;
+}
+
+function recordAttempt({ userId, feature, status, usage = {}, started }) {
+  const inputTokens = usage.input_tokens || 0;
+  const outputTokens = usage.output_tokens || 0;
+  const latencyMs = Math.round(performance.now() - started);
+  const costUsd = status === 'network_error' ? null : estimateCost(MODEL, inputTokens, outputTokens);
+  db.prepare(
+    'INSERT INTO ai_usage(user_id,feature,model,input_tokens,output_tokens,created_at,latency_ms,status,cost_usd) VALUES (?,?,?,?,?,?,?,?,?)'
+  ).run(userId, feature, MODEL, inputTokens, outputTokens, now(), latencyMs, status, costUsd);
+  recordAi({ feature, model: MODEL, status, inputTokens, outputTokens, costUsd, latencyMs });
+}
+
 
 /**
  * @param {object} o
@@ -51,49 +77,54 @@ function extractJson(text) {
  * @param {number} [o.userId]
  * @param {number} [o.maxTokens]
  */
+
+
 async function callJson({ feature, system, user, validate, userId = null, maxTokens = 1500 }) {
   if (!isConfigured()) throw new AiError('AI is not configured on this server', 400);
-  checkBudget();
 
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await sleep(800 * 2 ** attempt);
+    checkBudget(); // check again before each retry, because retries use tokens too
+    const started = performance.now();
+    const record = (status, usage) => recordAttempt({ userId, feature, status, usage, started });
+
     let resp;
+    let data;
     try {
       resp = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
       });
+      if (resp.ok) data = await resp.json();
     } catch (e) {
+      record('network_error'); // no usable response, so token usage is unknown
       lastErr = new AiError('Could not reach the AI service');
       continue;
     }
-    if (resp.status === 429 || resp.status >= 500) {
-      lastErr = new AiError('The AI service is busy, try again in a moment', 503);
-      continue;
-    }
+
     if (!resp.ok) {
+      record(`http_${resp.status}`);
+      if (resp.status === 429 || resp.status >= 500) {
+        lastErr = new AiError('The AI service is busy, try again in a moment', 503);
+        continue;
+      }
       const detail = await resp.text().catch(() => '');
       throw new AiError('AI request failed: ' + detail.slice(0, 160), 502);
     }
-    const data = await resp.json();
-    const usage = data.usage || {};
-    db.prepare('INSERT INTO ai_usage(user_id,feature,model,input_tokens,output_tokens,created_at) VALUES (?,?,?,?,?,?)').run(
-      userId,
-      feature,
-      MODEL,
-      usage.input_tokens || 0,
-      usage.output_tokens || 0,
-      now()
-    );
-    const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+
+    let result;
+    let status = 'ok';
     try {
-      return validate(extractJson(text));
+      const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+      result = validate(extractJson(text));
     } catch (e) {
-      // A malformed reply is retried once or twice; the model usually gets it right on a re-ask.
-      lastErr = new AiError('The AI reply was not in the expected format - try again');
+      status = 'invalid_response';
     }
+    record(status, data?.usage || {});
+    if (status === 'ok') return result;
+    lastErr = new AiError('The AI reply was not in the expected format - try again');
   }
   throw lastErr || new AiError('AI request failed');
 }
@@ -101,7 +132,7 @@ async function callJson({ feature, system, user, validate, userId = null, maxTok
 function usageSummary() {
   const ym = now().slice(0, 7);
   const byFeature = db
-    .prepare("SELECT feature, COUNT(*) calls, SUM(input_tokens) input_tokens, SUM(output_tokens) output_tokens FROM ai_usage WHERE substr(created_at,1,7)=? GROUP BY feature ORDER BY calls DESC")
+    .prepare("SELECT feature, COUNT(*) calls, SUM(input_tokens) input_tokens, SUM(output_tokens) output_tokens FROM ai_usage WHERE substr(created_at,1,7)=? AND status IN ('ok','invalid_response') GROUP BY feature ORDER BY calls DESC")
     .all(ym);
   return { month: ym, tokens_used: monthlyTokensUsed(), cap: Number(process.env.AI_MONTHLY_TOKEN_CAP || 0) || null, by_feature: byFeature };
 }

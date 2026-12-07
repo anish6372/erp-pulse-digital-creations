@@ -48,6 +48,17 @@ function createApp() {
 
   app.get('/health', async (req, res) => res.json({ ok: true, time: new Date().toISOString(), redis: await require('./utils/redis').redisStatus() }));
 
+    // Internal only: Prometheus reads this over the Docker network. Do not proxy it in Nginx.
+  app.get('/metrics', async (req, res, next) => {
+    try {
+      const { register } = require('./utils/metrics');
+      res.set('Content-Type', register.contentType);
+      res.end(await register.metrics());
+    } catch (e) {
+      next(e);
+    }
+  });
+
   // /uploads/<file>?download=1 forces a download (Content-Disposition: attachment) with the
   // original file name, instead of opening the image/PDF in the browser.
   app.get('/uploads/:file', (req, res, next) => {
