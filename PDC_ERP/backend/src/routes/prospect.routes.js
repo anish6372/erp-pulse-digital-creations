@@ -40,10 +40,10 @@ router.post('/prospect/analyze', requireAdmin, analyzeLimiter, async (req, res) 
 
   let swot;
   try {
-    swot = await generateProspectStrategy({ business_name: businessName, website_url: websiteUrl, signals, instagram: instagram.handle ? instagram : null });
+    swot = await generateProspectStrategy({ business_name: businessName, website_url: websiteUrl, signals, instagram: instagram.handle ? instagram : null,userId: u.id });
   } catch (e) {
     if (e.notConfigured) return res.status(503).json({ error: 'AI strategy generation is not configured' });
-    return res.status(502).json({ error: e.message || 'Could not generate the strategy report' });
+   return res.status(e.status || 502).json({ error: e.message || 'Could not generate the strategy report' });
   }
 
   const ts = now();

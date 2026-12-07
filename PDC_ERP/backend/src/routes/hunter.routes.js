@@ -196,6 +196,7 @@ async function draftForLead(leadId, actor) {
     signal: { title: lead.signal_title, source: lead.signal_source },
     channels: JSON.parse(lead.channels || '{}'),
     contacts,
+    userId: actor.id
   });
   db.prepare('UPDATE hunter_leads SET swot=?,elevator_pitch=?,updated_at=?,updated_by=? WHERE id=?').run(
     JSON.stringify({ strengths: report.strengths, weaknesses: report.weaknesses, opportunities: report.opportunities }),
@@ -355,7 +356,7 @@ router.post('/hunter/leads/:id/draft', requireHunterAccess, aiLimiter, async (re
     const row = db.prepare('SELECT * FROM hunter_leads WHERE id=?').get(Number(req.params.id));
     res.json({ lead: parseRow(row) });
   } catch (e) {
-    res.status(500).json({ error: e.message || 'Could not draft outreach for this lead' });
+    res.status(e.status || 500).json({ error: e.message || 'Could not draft outreach for this lead' });
   }
 });
 
