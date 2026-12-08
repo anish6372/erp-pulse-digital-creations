@@ -1,0 +1,23 @@
+services:
+  prometheus-agent:
+    image: prom/prometheus:v3.5.0
+    restart: always
+    command:
+      - --agent
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.agent.path=/prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./grafana-token:/etc/prometheus/grafana-token:ro
+      - agent_data:/prometheus
+    mem_limit: 150m
+    networks:
+      - erp
+networks:
+  erp:
+    external: true
+    name: pdc-erp_default
+
+volumes:
+  agent_data:
+         
