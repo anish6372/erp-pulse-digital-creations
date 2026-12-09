@@ -10,6 +10,9 @@ const { recordAi } = require('./metrics');
 
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 const API_URL = process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages'; // override only for local tests with a mock server
+// Read at call time (not at load) so tests and .env changes can set them.
+const timeoutMs = () => Number(process.env.AI_TIMEOUT_MS || 30000);
+const retryBaseMs = () => Number(process.env.AI_RETRY_BASE_MS || 800);
 
 class AiError extends Error {
   constructor(message, status = 502) {
@@ -60,7 +63,7 @@ function recordAttempt({ userId, feature, status, usage = {}, started }) {
   const inputTokens = usage.input_tokens || 0;
   const outputTokens = usage.output_tokens || 0;
   const latencyMs = Math.round(performance.now() - started);
-  const costUsd = status === 'network_error' ? null : estimateCost(MODEL, inputTokens, outputTokens);
+  const costUsd = status === 'network_error' || status === 'timeout' ? null : estimateCost(MODEL, inputTokens, outputTokens);
   db.prepare(
     'INSERT INTO ai_usage(user_id,feature,model,input_tokens,output_tokens,created_at,latency_ms,status,cost_usd) VALUES (?,?,?,?,?,?,?,?,?)'
   ).run(userId, feature, MODEL, inputTokens, outputTokens, now(), latencyMs, status, costUsd);
@@ -82,9 +85,10 @@ function recordAttempt({ userId, feature, status, usage = {}, started }) {
 async function callJson({ feature, system, user, validate, userId = null, maxTokens = 1500 }) {
   if (!isConfigured()) throw new AiError('AI is not configured on this server', 400);
 
+
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt) await sleep(800 * 2 ** attempt);
+    if (attempt) await sleep(retryBaseMs() * 2 ** attempt);
     checkBudget(); // check again before each retry, because retries use tokens too
     const started = performance.now();
     const record = (status, usage) => recordAttempt({ userId, feature, status, usage, started });
@@ -96,13 +100,15 @@ async function callJson({ feature, system, user, validate, userId = null, maxTok
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+        signal: AbortSignal.timeout(timeoutMs()),
       });
       if (resp.ok) data = await resp.json();
     } catch (e) {
-      record('network_error'); // no usable response, so token usage is unknown
-      lastErr = new AiError('Could not reach the AI service');
-      continue;
-    }
+  const timedOut = e.name === 'TimeoutError';
+  record(timedOut ? 'timeout' : 'network_error'); // no usable response, so token usage is unknown
+  lastErr = new AiError(timedOut ? 'The AI service took too long to answer' : 'Could not reach the AI service', 504);
+  continue;
+}
 
     if (!resp.ok) {
       record(`http_${resp.status}`);
