@@ -24,8 +24,12 @@ function startMockAnthropic() {
       let text = JSON.stringify(out);
       if (state.mode === 'fenced') text = '```json\n' + text + '\n```';
       if (state.mode === 'garbage') text = 'Sorry, I cannot help with that.';
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 33 } }));
+      const send = () => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 33 } }));
+      };
+      if (state.mode === 'slow') setTimeout(send, 1000);
+      else send();
     });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, state, url: `http://127.0.0.1:${server.address().port}/v1/messages` })));
