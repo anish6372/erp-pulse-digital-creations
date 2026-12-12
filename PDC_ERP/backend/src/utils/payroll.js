@@ -1,6 +1,9 @@
 const { db, getSetting } = require('../db');
 const { today, firstOfMonth, dateRange, workingDay } = require('./datetime');
 
+// Rows written by a login or the end-of-day job start with "Automatic"; anything else was set by an Admin.
+const setByAdmin = (row) => !!row && !String(row.manual_note || '').startsWith('Automatic');
+
 function calcMonthly(userId, month) {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(userId);
   if (!u) return null;
@@ -24,7 +27,8 @@ function calcMonthly(userId, month) {
     pending = 0;
   const absentDates = [];
   for (const d of elapsedDates) {
-    const approvedLeave = approvedMap.get(d);
+    // What an Admin marked for the day wins over a leave approved for it.
+    const approvedLeave = setByAdmin(attMap.get(d)) ? null : approvedMap.get(d);
     const st = attMap.get(d)?.status;
     if (approvedLeave?.leave_type === 'Full Day' || (!approvedLeave && st === 'Leave')) fullLeave++;
     else if (approvedLeave?.leave_type === 'Half Day' || (!approvedLeave && ['Half Day', 'Late / Half Day'].includes(st))) half++;
@@ -35,6 +39,14 @@ function calcMonthly(userId, month) {
       absentDates.push(d);
     }
   }
+  // Working on a weekly off covers an absent day (a half day covers half), once an Admin has marked it.
+  // A login alone does not count: opening the app on a Sunday is not a day of work.
+  const offRows = atts.filter((x) => !workingDay(x.date, '1,2,3,4,5,6') && ['Present', 'Half Day', 'Late / Half Day'].includes(x.status) && x.manual_note !== 'Approved leave');
+  const offDaysWorked = offRows.filter(setByAdmin);
+  const offDayCredit = offDaysWorked.reduce((a, x) => a + (x.status === 'Present' ? 1 : 0.5), 0);
+  const absentCovered = Math.min(absent, offDayCredit);
+  absent -= absentCovered;
+  present += absentCovered;
   const perDay = salary / salaryDivisor;
   const deductionUnits = absent + fullLeave + half * 0.5;
   const rawAttendanceDeduction = deductionUnits * perDay;
@@ -69,6 +81,9 @@ function calcMonthly(userId, month) {
     present,
     absent,
     absent_dates: absentDates,
+    absent_covered: absentCovered,
+    off_days_worked: offDaysWorked.map((x) => x.date).sort(),
+    off_days_login_only: offRows.filter((x) => !setByAdmin(x)).map((x) => x.date).sort(),
     half_day: half,
     full_leave: fullLeave,
     half_leave: half,

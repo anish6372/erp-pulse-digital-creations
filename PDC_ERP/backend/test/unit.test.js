@@ -115,7 +115,39 @@ test('payroll: a past month lists its absent dates and ignores the weekly off', 
   add.run(id, '2025-11-03', 'Absent'); // Monday
   add.run(id, '2025-11-04', 'Present');
   add.run(id, '2025-11-09', 'Absent'); // Sunday
+  add.run(id, '2025-11-16', 'Present'); // Sunday, came in anyway
   const r = calcMonthly(id, '2025-11');
   assert.deepEqual(r.absent_dates, ['2025-11-03']);
-  assert.deepEqual([r.working_days, r.present, r.absent, r.pending_days], [25, 1, 1, 23]);
+  assert.deepEqual(r.off_days_worked, ['2025-11-16']);
+  assert.deepEqual([r.working_days, r.present, r.absent, r.pending_days], [25, 2, 0, 23]); // the worked Sunday covers the absence
+});
+
+test('payroll: what an Admin marks always counts', () => {
+  const { db } = require('../src/db');
+  const { calcMonthly } = require('../src/utils/payroll');
+  const id = db.prepare("SELECT id FROM users WHERE role='Employee'").get().id;
+  db.prepare('UPDATE users SET monthly_salary=25000 WHERE id=?').run(id);
+  const add = (date, status, note) => db.prepare('INSERT OR REPLACE INTO attendance_days(user_id,date,status,manual_note) VALUES(?,?,?,?)').run(id, '2024-11-' + date, status, note);
+  const leave = (date) => db.prepare("INSERT INTO leave_requests(user_id,leave_date,leave_type,reason,status,requested_at) VALUES(?,?,'Full Day','x','Approved','x')").run(id, '2024-11-' + date);
+  const calc = () => calcMonthly(id, '2024-11');
+  for (const d of ['04', '05', '06']) add(d, 'Absent', 'Automatic end-of-day absence');
+  assert.equal(calc().absent, 3);
+  add('10', 'Present', 'Automatic login attendance'); // Sunday login only
+  assert.equal(calc().absent, 3);
+  add('10', 'Present', 'Added manually by Admin');
+  assert.equal(calc().absent, 2);
+  add('24', 'Half Day', 'Approved leave'); // leave on a Sunday is not work
+  assert.equal(calc().absent, 2);
+  add('17', 'Half Day', ''); // Sunday half day
+  assert.deepEqual([calc().absent, calc().present, calc().absent_covered], [1.5, 1.5, 1.5]);
+  leave('07');
+  add('07', 'Leave', 'Approved leave');
+  assert.equal(calc().full_leave, 1);
+  add('07', 'Present', ''); // Admin corrects it: they came in
+  assert.deepEqual([calc().full_leave, calc().present], [0, 2.5]);
+  add('08', 'Half Day', '');
+  db.prepare("INSERT INTO payroll_closures(month,closed_at,closed_by) VALUES('2024-11','x',1)").run();
+  const r = calc();
+  assert.equal(r.half_day, 1);
+  assert.equal(r.deduction, Math.round((2 * 25000 * 100) / r.working_days) / 100); // 1.5 absent + half a day
 });
