@@ -625,6 +625,9 @@ const defaultSettings = {
   work_week: '1,2,3,4,5,6',
   salary_divisor: 'working_days',
   google_client_id: '',
+  login_alert: 'on',
+  login_alert_time: '11:30',
+  holidays: '', // comma-separated dates, e.g. 2026-12-25
 };
 
 for (const [k, v] of Object.entries(defaultSettings)) {

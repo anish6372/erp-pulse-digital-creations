@@ -1,6 +1,7 @@
 const { db, getSetting } = require('../db');
-const { today, istHM } = require('../utils/datetime');
+const { today, istHM, isHoliday } = require('../utils/datetime');
 const { notifyAdmins, notify } = require('../utils/notify');
+const { loginAlert } = require('./loginAlert');
 
 function automationSweep() {
   try {
@@ -11,14 +12,15 @@ function automationSweep() {
     const afterEnd = nowHMValue >= officeEnd;
     const afterReport = nowHMValue >= reportDeadline;
     const employees = db.prepare("SELECT id,name FROM users WHERE active=1 AND role='Employee'").all();
-    if (afterEnd) {
+    const holiday = isHoliday(t);
+    if (afterEnd && !holiday) {
       for (const e of employees) {
         const att = db.prepare('SELECT id FROM attendance_days WHERE user_id=? AND date=?').get(e.id, t);
         const approved = db.prepare("SELECT id FROM leave_requests WHERE user_id=? AND leave_date=? AND status='Approved'").get(e.id, t);
         if (!att && !approved) db.prepare("INSERT OR IGNORE INTO attendance_days(user_id,date,status,first_login,manual_note) VALUES(?,?, 'Absent', NULL, 'Automatic end-of-day absence')").run(e.id, t);
       }
     }
-    if (afterReport) {
+    if (afterReport && !holiday) {
       for (const e of employees) {
         const has = db.prepare('SELECT id FROM work_reports WHERE user_id=? AND work_date=?').get(e.id, t);
         const onLeave = db.prepare("SELECT id FROM leave_requests WHERE user_id=? AND leave_date=? AND status='Approved'").get(e.id, t);
@@ -45,8 +47,12 @@ function automationSweep() {
 }
 
 function startAutomationSweep() {
-  setInterval(automationSweep, 60 * 1000);
-  automationSweep();
+  const run = () => {
+    automationSweep();
+    loginAlert().catch((e) => console.error('loginAlert', e.message));
+  };
+  setInterval(run, 60 * 1000);
+  run();
 }
 
 module.exports = { automationSweep, startAutomationSweep };
