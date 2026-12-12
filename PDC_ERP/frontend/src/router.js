@@ -295,7 +295,7 @@ export async function renderPage(p) {
   activatePage(p);
   if (p === 'dashboard') await renderDashboard();
   if (p === 'tasks') renderTasks();
-  if (p === 'work') renderWork();
+  if (p === 'work') await renderWork();
   if (p === 'deliverables') await renderDeliverables();
   if (p === 'attendance') await renderAttendance();
   if (p === 'leaves') renderLeaves();

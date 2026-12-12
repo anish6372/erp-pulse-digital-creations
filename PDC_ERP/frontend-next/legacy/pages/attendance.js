@@ -29,7 +29,7 @@ export async function renderAttendance() {
       x.rows
         .map(
           (r) =>
-            `<tr><td>${esc(r.date)}${r.working_day ? '' : '<div class="mini">weekly off, not counted</div>'}</td><td>${
+            `<tr><td>${esc(r.date)}${r.working_day ? '' : '<div class="mini">weekly off</div>'}</td><td>${
               me.role === 'Admin'
                 ? `<select data-attendance-id="${r.id}"><option ${r.status === 'Present' ? 'selected' : ''}>Present</option><option ${
                     r.status === 'Absent' ? 'selected' : ''
@@ -63,7 +63,9 @@ export async function renderAttendance() {
   }
   $('page-attendance').innerHTML = `<div class="title"><h1>${
     me.role === 'Admin' ? 'Attendance Management' : 'My Attendance'
-  }</h1><p>Attendance is marked once per day on first login. Hours Worked is the actual login-to-logout time that day, against an 8-hour day.</p></div><div class="filters"><input type="month" id="attMonth" aria-label="Month" value="${m}" max="${dateNow().slice(0, 7)}"></div>${cards}`;
+  }</h1><p>Attendance is marked once per day on first login. Hours Worked is the actual login-to-logout time that day, against an 8-hour day.${
+    me.role === 'Admin' ? ' If someone worked on a weekly off, use + Add Record to mark it: it then covers one absent day in payroll.' : ''
+  }</p></div><div class="filters"><input type="month" id="attMonth" aria-label="Month" value="${m}" max="${dateNow().slice(0, 7)}"></div>${cards}`;
   $('attMonth').onchange = () => {
     if (!$('attMonth').value) return;
     month = $('attMonth').value;

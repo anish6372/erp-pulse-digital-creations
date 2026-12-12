@@ -44,7 +44,11 @@ async function loadPayroll() {
   const rows = pg.rows
     .map(
       (r) =>
-        `<tr><td><b>${esc(r.name || '')}</b><div class="mini">${r.present} present / ${r.working_days} working days${r.pending_days ? ` · <b>${r.pending_days} not marked</b>` : ''}</div></td><td><b>₹${Number(r.base_salary || 0).toLocaleString(
+        `<tr><td><b>${esc(r.name || '')}</b><div class="mini">${r.present} present / ${r.working_days} working days${r.pending_days ? ` · <b>${r.pending_days} not marked</b>` : ''}</div>${
+          r.off_days_worked?.length ? `<div class="mini">Worked on weekly off: ${r.off_days_worked.map((x) => Number(x.slice(8))).join(', ')} (covers ${r.absent_covered} absent)</div>` : ''
+        }${
+          r.off_days_login_only?.length ? `<div class="mini">Only logged in on weekly off: ${r.off_days_login_only.map((x) => Number(x.slice(8))).join(', ')} (not counted)</div>` : ''
+        }</td><td><b>₹${Number(r.base_salary || 0).toLocaleString(
           'en-IN'
         )}</b></td><td>${r.present}</td><td>${r.half_day}</td><td>${r.full_leave}</td><td>${r.absent}${r.absent_dates?.length ? `<div class="mini">on ${r.absent_dates.map((x) => Number(x.slice(8))).join(', ')}</div>` : ''}</td><td>${
           d.closed ? '₹' + Number(r.deduction || 0).toLocaleString('en-IN') : '—'

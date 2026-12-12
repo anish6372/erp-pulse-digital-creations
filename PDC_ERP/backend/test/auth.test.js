@@ -42,6 +42,19 @@ test('compliance endpoints are Admin-only', async () => {
   assert.equal((await t.call('GET', '/api/compliance/dnc', { token: await t.admin() })).status, 200);
 });
 
+test('work reports: filtered by month, and an employee only sees their own', async () => {
+  const [admin, priya, sidhant] = [await t.admin(), await t.sales(), await t.employee()];
+  const add = (token, work_date, work_text) => t.call('POST', '/api/reports', { token, body: { work_date, work_text, hours: 2 } });
+  await add(priya, '2025-11-03', 'priya nov');
+  await add(sidhant, '2025-11-04', 'sidhant nov');
+  await add(sidhant, '2025-12-01', 'sidhant dec');
+  const list = async (token) => (await t.call('GET', '/api/reports?month=2025-11', { token })).body.rows.map((r) => r.work_text);
+  assert.deepEqual(await list(admin), ['sidhant nov', 'priya nov']);
+  assert.deepEqual(await list(priya), ['priya nov']);
+  assert.equal((await t.call('GET', '/api/reports?month=bad', { token: admin })).status, 400);
+  assert.equal((await t.call('GET', '/api/reports')).status, 401);
+});
+
 test('login is rate limited after repeated failures', async () => {
   let blocked = false;
   for (let i = 0; i < 25 && !blocked; i++) {

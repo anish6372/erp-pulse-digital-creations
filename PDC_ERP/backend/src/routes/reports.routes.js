@@ -7,6 +7,20 @@ const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
+// One month of work reports: everyone's for an Admin, only their own for an employee.
+router.get('/reports', requireAuth, (req, res) => {
+  const u = req.user;
+  const month = String(req.query.month || today().slice(0, 7));
+  if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'Valid month is required' });
+  const own = u.role === 'Admin' ? '' : 'AND w.user_id=?';
+  const rows = db
+    .prepare(
+      `SELECT w.*,u.name user_name,t.title task_title,c.short_name client_short FROM work_reports w JOIN users u ON u.id=w.user_id LEFT JOIN tasks t ON t.id=w.task_id LEFT JOIN clients c ON c.id=w.client_id WHERE substr(w.work_date,1,7)=? ${own} ORDER BY w.work_date DESC,w.created_at DESC`
+    )
+    .all(...(own ? [month, u.id] : [month]));
+  res.json({ month, rows });
+});
+
 router.post('/reports', requireAuth, (req, res) => {
   const u = req.user;
   const b = req.body || {};
