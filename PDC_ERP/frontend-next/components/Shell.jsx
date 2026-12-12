@@ -186,14 +186,16 @@ export default function Shell() {
           </button>
           <nav className="sb-nav" aria-label="Main menu">
             {sections.map((s) => {
-              const open = !closed.has(s.id) || s.items.some((i) => i[0] === page);
+              const open = s.flat || !closed.has(s.id) || s.items.some((i) => i[0] === page);
               return (
                 <div key={s.id} className={'sb-group' + (open ? ' open' : '')}>
-                  <button className="sb-head" title={s.label} onClick={() => toggleGroup(s.id)}>
-                    <Icon name={s.icon} />
-                    <span className="sb-label">{s.label}</span>
-                    <i className="sb-chev" />
-                  </button>
+                  {!s.flat && (
+                    <button className="sb-head" title={s.label} onClick={() => toggleGroup(s.id)}>
+                      <Icon name={s.icon} />
+                      <span className="sb-label">{s.label}</span>
+                      <i className="sb-chev" />
+                    </button>
+                  )}
                   <div className="sb-items">
                     {s.items.map((x) => (
                       <button key={x[0]} className={'sb-item' + (x[0] === page ? ' active' : '')} title={x[2]} onClick={() => { setDrawer(false); navigate(x[0]); }}>
