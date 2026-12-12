@@ -1,7 +1,8 @@
 import { api } from '../lib/api.js';
 import { state } from '../lib/state.js';
-import { $, esc, dateNow, status, kpi, toast, openModal, closeModal } from '../lib/dom.js';
-import { refresh } from '../router.js';
+import { $, esc, dateNow, status, kpi, toast, openModal, closeModal, animateCountUps } from '../lib/dom.js';
+
+let month = ''; // the month being viewed; empty until the page is first opened
 
 // Against a standard 8-hour workday: full day met, falling short, or well short.
 function dayHoursBadge(h) {
@@ -11,8 +12,9 @@ function dayHoursBadge(h) {
 
 export async function renderAttendance() {
   const { me } = state;
-  const m = dateNow().slice(0, 7);
+  const m = month || (month = dateNow().slice(0, 7));
   const [d, w] = await Promise.all([api('/api/attendance?month=' + m), api('/api/work/time?month=' + m)]);
+  if (m !== month) return; // another month was picked while this one was loading
   // /api/work/time already existed and was fully built (it even aggregates correctly for
   // either one employee or the whole team), but no page ever actually called it - the real
   // hours worked were tracked and computed, just never shown anywhere.
@@ -27,7 +29,7 @@ export async function renderAttendance() {
       x.rows
         .map(
           (r) =>
-            `<tr><td>${esc(r.date)}</td><td>${
+            `<tr><td>${esc(r.date)}${r.working_day ? '' : '<div class="mini">weekly off, not counted</div>'}</td><td>${
               me.role === 'Admin'
                 ? `<select data-attendance-id="${r.id}"><option ${r.status === 'Present' ? 'selected' : ''}>Present</option><option ${
                     r.status === 'Absent' ? 'selected' : ''
@@ -61,7 +63,12 @@ export async function renderAttendance() {
   }
   $('page-attendance').innerHTML = `<div class="title"><h1>${
     me.role === 'Admin' ? 'Attendance Management' : 'My Attendance'
-  }</h1><p>Attendance is marked once per day on first login. Hours Worked is the actual login-to-logout time that day, against an 8-hour day.</p></div>${cards}`;
+  }</h1><p>Attendance is marked once per day on first login. Hours Worked is the actual login-to-logout time that day, against an 8-hour day.</p></div><div class="filters"><input type="month" id="attMonth" aria-label="Month" value="${m}" max="${dateNow().slice(0, 7)}"></div>${cards}`;
+  $('attMonth').onchange = () => {
+    if (!$('attMonth').value) return;
+    month = $('attMonth').value;
+    reload();
+  };
   $('page-attendance')
     .querySelectorAll('select[data-attendance-id]')
     .forEach((sel) => (sel.onchange = () => editAttendance(Number(sel.dataset.attendanceId), sel.value)));
@@ -76,15 +83,25 @@ export async function renderAttendance() {
     .forEach((b) => (b.onclick = () => openAddRecordModal(Number(b.dataset.addRecord), m)));
 }
 
+// Redraws after a change without moving the page, so the admin stays on the row being edited.
+async function reload(focusId) {
+  await renderAttendance();
+  const page = $('page-attendance');
+  animateCountUps(page);
+  if (focusId) page.querySelector(`select[data-attendance-id="${focusId}"]`)?.focus({ preventScroll: true });
+}
+
 // Backfills a day that has no record at all - a row only ever gets created automatically
 // on that person's first login, so any day they never logged in (joined mid-month, before
 // this feature existed, etc.) has nothing to edit until added directly.
 function openAddRecordModal(userId, month) {
+  const monthEnd = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const lastDate = monthEnd < dateNow() ? monthEnd : dateNow();
   const user = state.boot.users.find((u) => u.id === userId);
   openModal(
     `Add attendance record${user ? ' — ' + user.name : ''}`,
     `<form id="addAttForm"><div class="fgrid">
-      <div class="field"><label>Date</label><input id="aa1" type="date" min="${month}-01" max="${dateNow()}" value="${month}-01" required></div>
+      <div class="field"><label>Date</label><input id="aa1" type="date" min="${month}-01" max="${lastDate}" value="${month}-01" required></div>
       <div class="field"><label>Status</label><select id="aa2"><option>Present</option><option>Absent</option><option>Late / Half Day</option><option>Half Day</option><option>Leave</option></select></div>
     </div><button class="btn" style="margin-top:10px">Add</button></form>`
   );
@@ -94,7 +111,7 @@ function openAddRecordModal(userId, month) {
       await api('/api/attendance', { method: 'POST', body: JSON.stringify({ user_id: userId, date: $('aa1').value, status: $('aa2').value }) });
       closeModal();
       toast('Attendance record added');
-      await refresh();
+      await reload();
     } catch (err) {
       toast(err.message || 'Could not add record');
     }
@@ -127,8 +144,9 @@ async function editAttendance(id, statusValue) {
   try {
     await api('/api/attendance/' + id, { method: 'PUT', body: JSON.stringify({ status: statusValue }) });
     toast('Attendance updated');
-    await refresh();
+    await reload(id);
   } catch (e) {
     toast(e.message || 'Attendance update failed');
+    await reload(id); // put the dropdown back to the saved value
   }
 }

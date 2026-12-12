@@ -22,15 +22,18 @@ function calcMonthly(userId, month) {
     fullLeave = 0,
     absent = 0,
     pending = 0;
+  const absentDates = [];
   for (const d of elapsedDates) {
     const approvedLeave = approvedMap.get(d);
     const st = attMap.get(d)?.status;
     if (approvedLeave?.leave_type === 'Full Day' || (!approvedLeave && st === 'Leave')) fullLeave++;
     else if (approvedLeave?.leave_type === 'Half Day' || (!approvedLeave && ['Half Day', 'Late / Half Day'].includes(st))) half++;
     else if (st === 'Present') present++;
-    else if (st === 'Absent') absent++;
     else if (!st) pending++;
-    else absent++;
+    else {
+      absent++;
+      absentDates.push(d);
+    }
   }
   const perDay = salary / salaryDivisor;
   const deductionUnits = absent + fullLeave + half * 0.5;
@@ -65,6 +68,7 @@ function calcMonthly(userId, month) {
     closed_at: closure?.closed_at || null,
     present,
     absent,
+    absent_dates: absentDates,
     half_day: half,
     full_leave: fullLeave,
     half_leave: half,
