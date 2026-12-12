@@ -14,6 +14,9 @@ function workingDay(date, defaultWorkWeek) {
   return getSetting('work_week', defaultWorkWeek).split(',').map(Number).includes(n);
 }
 
+// Office holidays from Settings: no login alert and no automatic absence on these dates.
+const isHoliday = (date) => getSetting('holidays', '').split(',').includes(date);
+
 function firstOfMonth(month) {
   return month + '-01';
 }
@@ -29,4 +32,4 @@ function dateRange(start, end) {
   return out;
 }
 
-module.exports = { now, today, istHM, workingDay, firstOfMonth, dateRange };
+module.exports = { now, today, istHM, workingDay, isHoliday, firstOfMonth, dateRange };
