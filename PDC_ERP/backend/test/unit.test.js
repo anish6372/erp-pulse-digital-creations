@@ -106,3 +106,16 @@ test('job queue: a throwing job ends as failed with its message', async () => {
 test('job queue: unknown job names are rejected', async () => {
   await assert.rejects(() => jobs.enqueue('does-not-exist', {}), /Unknown job/);
 });
+
+test('payroll: a past month lists its absent dates and ignores the weekly off', () => {
+  const { db } = require('../src/db');
+  const { calcMonthly } = require('../src/utils/payroll');
+  const id = db.prepare("SELECT id FROM users WHERE role='Employee'").get().id;
+  const add = db.prepare('INSERT OR REPLACE INTO attendance_days(user_id,date,status) VALUES(?,?,?)');
+  add.run(id, '2025-11-03', 'Absent'); // Monday
+  add.run(id, '2025-11-04', 'Present');
+  add.run(id, '2025-11-09', 'Absent'); // Sunday
+  const r = calcMonthly(id, '2025-11');
+  assert.deepEqual(r.absent_dates, ['2025-11-03']);
+  assert.deepEqual([r.working_days, r.present, r.absent, r.pending_days], [25, 1, 1, 23]);
+});

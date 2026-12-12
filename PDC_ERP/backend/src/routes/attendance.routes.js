@@ -1,6 +1,6 @@
 const express = require('express');
 const { db } = require('../db');
-const { today } = require('../utils/datetime');
+const { today, workingDay } = require('../utils/datetime');
 const { now } = require('../utils/datetime');
 const { notify } = require('../utils/notify');
 const { audit } = require('../utils/audit');
@@ -34,7 +34,7 @@ router.get('/attendance', requireAuth, (req, res) => {
     rows: db
       .prepare('SELECT * FROM attendance_days WHERE user_id=? AND date LIKE ? ORDER BY date ASC')
       .all(x.id, month + '-%')
-      .map((r) => ({ ...r, hours_logged: dayHoursStmt.get(x.id, r.date).h, login_count: dayLoginCountStmt.get(x.id, r.date).c })),
+      .map((r) => ({ ...r, hours_logged: dayHoursStmt.get(x.id, r.date).h, login_count: dayLoginCountStmt.get(x.id, r.date).c, working_day: workingDay(r.date, '1,2,3,4,5,6') })),
     summary: calcMonthly(x.id, month),
   }));
   res.json({ month, data: out });

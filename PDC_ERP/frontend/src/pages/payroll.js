@@ -46,7 +46,7 @@ async function loadPayroll() {
       (r) =>
         `<tr><td><b>${esc(r.name || '')}</b><div class="mini">${r.present} present / ${r.working_days} working days${r.pending_days ? ` · <b>${r.pending_days} not marked</b>` : ''}</div></td><td><b>₹${Number(r.base_salary || 0).toLocaleString(
           'en-IN'
-        )}</b></td><td>${r.present}</td><td>${r.half_day}</td><td>${r.full_leave}</td><td>${r.absent}</td><td>${
+        )}</b></td><td>${r.present}</td><td>${r.half_day}</td><td>${r.full_leave}</td><td>${r.absent}${r.absent_dates?.length ? `<div class="mini">on ${r.absent_dates.map((x) => Number(x.slice(8))).join(', ')}</div>` : ''}</td><td>${
           d.closed ? '₹' + Number(r.deduction || 0).toLocaleString('en-IN') : '—'
         }</td><td><b>₹${Number(d.closed ? r.net_payable : r.base_salary).toLocaleString('en-IN')}</b></td><td>${status(r.payment_status)} ${
           d.closed
