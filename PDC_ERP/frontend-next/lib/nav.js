@@ -1,15 +1,14 @@
-// Sidebar structure: sections of [page id, icon, label]. Same menu as the original app.
+// Sidebar structure: sections of [page id, icon, label]. Same menu as the original app. A `flat` section shows its screen directly, with no heading.
 export const ADMIN_SECTIONS = [
-  { id: 'home', label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'Dashboard']] },
+  { id: 'home', flat: true, label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'Dashboard']] },
   { id: 'workspace', label: 'Workspace', icon: 'briefcase', items: [['marketing', 'at', 'Social'], ['content', 'film', 'Content'], ['tasks', 'tasks', 'Tasks'], ['work', 'work', 'Daily Work'], ['deliverables', 'deliverables', 'Deliverables'], ['meetings', 'meetings', 'Meetings'], ['chat', 'chat', 'Chat']] },
-  { id: 'growth', label: 'Growth', icon: 'marketing', items: [['leads', 'target', 'Leads'], ['hunter', 'radar', 'Client Hunter'], ['reports', 'report', 'Client reports']] },
-  { id: 'company', label: 'Company', icon: 'building', items: [['team', 'team', 'Team'], ['clients', 'clients', 'Clients'], ['hrms', 'hrms', 'HRMS'], ['onboarding', 'onboarding', 'Onboarding'], ['ats', 'ats', 'ATS'], ['payroll', 'payroll', 'Payroll']] },
-  { id: 'me', label: 'Me', icon: 'user', items: [['attendance', 'attendance', 'Attendance'], ['leaves', 'leaves', 'Leave Requests']] },
-  { id: 'settings', label: 'Settings', icon: 'settings', items: [['settings', 'settings', 'Settings']] },
+  { id: 'growth', label: 'Clients & Growth', icon: 'marketing', items: [['clients', 'clients', 'Clients'], ['leads', 'target', 'Leads'], ['hunter', 'radar', 'Client Hunter'], ['reports', 'report', 'Client Reports']] },
+  { id: 'people', label: 'People & HR', icon: 'team', items: [['team', 'team', 'Team'], ['ats', 'ats', 'ATS'], ['onboarding', 'onboarding', 'Onboarding'], ['hrms', 'hrms', 'HRMS'], ['attendance', 'attendance', 'Attendance'], ['leaves', 'leaves', 'Leave Requests'], ['payroll', 'payroll', 'Payroll']] },
+  { id: 'settings', flat: true, label: 'Settings', icon: 'settings', items: [['settings', 'settings', 'Settings']] },
 ];
 
 export const EMPLOYEE_SECTIONS = [
-  { id: 'home', label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'My Dashboard']] },
+  { id: 'home', flat: true, label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'My Dashboard']] },
   { id: 'workspace', label: 'Workspace', icon: 'briefcase', items: [['content', 'film', 'My Content'], ['tasks', 'tasks', 'My Tasks'], ['work', 'work', 'Submit Work'], ['deliverables', 'deliverables', 'Deliverables'], ['meetings', 'meetings', 'Meetings'], ['chat', 'chat', 'Chat']] },
   { id: 'me', label: 'Me', icon: 'user', items: [['attendance', 'attendance', 'My Attendance'], ['leaves', 'leaves', 'My Leave'], ['settings', 'settings', 'My Profile']] },
 ];

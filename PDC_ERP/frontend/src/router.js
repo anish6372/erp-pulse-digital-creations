@@ -26,9 +26,9 @@ import { renderClientReport } from './pages/clientReport.js';
 import { renderHunter } from './pages/hunter.js';
 
 // The menu is two levels: a rail of sections, and the screens inside the chosen section.
-// Each item is [page id, icon, label].
+// Each item is [page id, icon, label]. A `flat` section shows its screen directly, with no heading.
 const ADMIN_SECTIONS = [
-  { id: 'home', label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'Dashboard']] },
+  { id: 'home', flat: true, label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'Dashboard']] },
   {
     id: 'workspace',
     label: 'Workspace',
@@ -45,41 +45,34 @@ const ADMIN_SECTIONS = [
   },
   {
     id: 'growth',
-    label: 'Growth',
+    label: 'Clients & Growth',
     icon: 'marketing',
     items: [
+      ['clients', 'clients', 'Clients'],
       ['leads', 'target', 'Leads'],
       ['hunter', 'radar', 'Client Hunter'],
-      ['reports', 'report', 'Client reports'],
+      ['reports', 'report', 'Client Reports'],
     ],
   },
   {
-    id: 'company',
-    label: 'Company',
-    icon: 'building',
+    id: 'people',
+    label: 'People & HR',
+    icon: 'team',
     items: [
       ['team', 'team', 'Team'],
-      ['clients', 'clients', 'Clients'],
-      ['hrms', 'hrms', 'HRMS'],
-      ['onboarding', 'onboarding', 'Onboarding'],
       ['ats', 'ats', 'ATS'],
+      ['onboarding', 'onboarding', 'Onboarding'],
+      ['hrms', 'hrms', 'HRMS'],
+      ['attendance', 'attendance', 'Attendance'],
+      ['leaves', 'leaves', 'Leave Requests'],
       ['payroll', 'payroll', 'Payroll'],
     ],
   },
-  {
-    id: 'me',
-    label: 'Me',
-    icon: 'user',
-    items: [
-      ['attendance', 'attendance', 'Attendance'],
-      ['leaves', 'leaves', 'Leave Requests'],
-    ],
-  },
-  { id: 'settings', label: 'Settings', icon: 'settings', items: [['settings', 'settings', 'Settings']] },
+  { id: 'settings', flat: true, label: 'Settings', icon: 'settings', items: [['settings', 'settings', 'Settings']] },
 ];
 
 const EMPLOYEE_SECTIONS = [
-  { id: 'home', label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'My Dashboard']] },
+  { id: 'home', flat: true, label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'My Dashboard']] },
   {
     id: 'workspace',
     label: 'Workspace',
@@ -167,9 +160,9 @@ function navItem(x) {
 function renderSidebar() {
   $('nav').innerHTML = sections()
     .map((s) => {
-      const open = !closedGroups.has(s.id) || s.items.some((i) => i[0] === state.currentPage);
+      const open = s.flat || !closedGroups.has(s.id) || s.items.some((i) => i[0] === state.currentPage);
       return `<div class="sb-group ${open ? 'open' : ''}" data-group="${s.id}">
-        <button class="sb-head" data-toggle="${s.id}" title="${s.label}">${icon(s.icon)}<span class="sb-label">${s.label}</span><i class="sb-chev"></i></button>
+        ${s.flat ? '' : `<button class="sb-head" data-toggle="${s.id}" title="${s.label}">${icon(s.icon)}<span class="sb-label">${s.label}</span><i class="sb-chev"></i></button>`}
         <div class="sb-items">${s.items.map(navItem).join('')}</div>
       </div>`;
     })
