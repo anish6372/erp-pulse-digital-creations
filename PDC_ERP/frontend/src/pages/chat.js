@@ -1,6 +1,6 @@
 import { api } from '../lib/api.js';
 import { state } from '../lib/state.js';
-import { $, esc, initials } from '../lib/dom.js';
+import { $, esc, initials, toast } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { getSocket } from '../lib/socket.js';
 import { updateNotifications } from './notifications.js';
@@ -13,6 +13,30 @@ let typingTimers = new Map();
 let socketWired = false;
 let composeTypingActive = false;
 let composeTypingTimer = null;
+
+// The message box is rebuilt whenever a conversation is redrawn. Keep whatever was being typed if it
+// is still the same conversation, and put the cursor back so nobody has to click into it again.
+const draftFor = (key) => ($('chatInput')?.dataset.chat === key ? $('chatInput').value : '');
+
+function readyToType(key, draft) {
+  const input = $('chatInput');
+  input.dataset.chat = key;
+  input.value = draft;
+  $('messages').scrollTop = $('messages').scrollHeight;
+  // On a phone, opening a chat should not pop the keyboard over it; after sending it stays open.
+  if (justSent === key || !window.matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
+  justSent = '';
+  $('chatForm').scrollIntoView({ block: 'nearest' });
+}
+let justSent = '';
+
+// Typing anywhere on the Chat page goes into the open conversation.
+document.addEventListener('keydown', (e) => {
+  const input = $('chatInput');
+  if (state.currentPage !== 'chat' || !input || e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('input,textarea,select,[contenteditable]') || document.querySelector('.modal.show,.cmd:not(.hidden)')) return;
+  input.focus({ preventScroll: true });
+});
 
 function timeAgo(iso) {
   if (!iso) return 'never';
@@ -145,6 +169,8 @@ export async function openChat(id) {
   state.chatMode = 'direct';
   state.selectedChatId = id;
   const d = await api('/api/chat?with_id=' + id);
+  if (state.chatMode !== 'direct' || state.selectedChatId !== id) return; // another chat was opened meanwhile
+  const draft = draftFor('user:' + id);
   const other = d.user;
   const p = presenceLine(id);
   const body = d.messages
@@ -161,7 +187,7 @@ export async function openChat(id) {
     <form id="chatForm" class="row" style="margin-top:8px"><input id="chatInput" placeholder="Type a message..." style="flex:1;padding:10px;border:1px solid var(--line);border-radius:10px" required autocomplete="off"><button class="btn">${icon(
       'send'
     )}<span>Send</span></button></form>`;
-  $('messages').scrollTop = $('messages').scrollHeight;
+  readyToType('user:' + id, draft);
   $('chatForm').addEventListener('submit', sendDirectMessage);
   wireComposeTyping($('chatInput'), { toUserId: id });
   document.querySelectorAll('.chatUser[data-user-id]').forEach((e) => e.classList.toggle('sel', Number(e.dataset.userId) === id));
@@ -171,14 +197,29 @@ export async function openChat(id) {
   }
 }
 
+// Sends a message. If it fails, the text goes back into the box instead of being lost.
+async function post(url, payload, key) {
+  try {
+    await api(url, { method: 'POST', body: JSON.stringify(payload) });
+    justSent = key;
+    return true;
+  } catch (e) {
+    const input = $('chatInput');
+    if (input?.dataset.chat === key) input.value = [payload.body, input.value].filter(Boolean).join(' ');
+    toast(e.message || 'Message not sent');
+    return false;
+  }
+}
+
 async function sendDirectMessage(e) {
   e.preventDefault();
   const body = $('chatInput').value.trim();
   if (!body) return;
   $('chatInput').value = '';
-  stopComposeTyping({ toUserId: state.selectedChatId });
-  await api('/api/chat', { method: 'POST', body: JSON.stringify({ receiver_id: state.selectedChatId, body }) });
-  await openChat(state.selectedChatId);
+  const id = state.selectedChatId;
+  stopComposeTyping({ toUserId: id });
+  if (!(await post('/api/chat', { receiver_id: id, body }, 'user:' + id))) return;
+  if (state.chatMode === 'direct' && state.selectedChatId === id) await openChat(id);
   await updateNotifications();
 }
 
@@ -188,6 +229,8 @@ export async function openGroupChat(id) {
   const socket = getSocket();
   if (socket) socket.emit('group:join', id);
   const d = await api('/api/chat/groups/' + id + '/messages');
+  if (state.chatMode !== 'group' || state.selectedGroupId !== id) return; // another chat was opened meanwhile
+  const draft = draftFor('group:' + id);
   const body = d.messages
     .map(
       (m) =>
@@ -202,7 +245,7 @@ export async function openGroupChat(id) {
     <form id="chatForm" class="row" style="margin-top:8px"><input id="chatInput" placeholder="Message the group..." style="flex:1;padding:10px;border:1px solid var(--line);border-radius:10px" required autocomplete="off"><button class="btn">${icon(
       'send'
     )}<span>Send</span></button></form>`;
-  $('messages').scrollTop = $('messages').scrollHeight;
+  readyToType('group:' + id, draft);
   $('chatForm').addEventListener('submit', (e) => sendGroupMessage(e, id));
   wireComposeTyping($('chatInput'), { groupId: id });
   document.querySelectorAll('.chatUser[data-group-id]').forEach((e) => e.classList.toggle('sel', Number(e.dataset.groupId) === id));
@@ -215,8 +258,8 @@ async function sendGroupMessage(e, groupId) {
   if (!body) return;
   $('chatInput').value = '';
   stopComposeTyping({ groupId });
-  await api('/api/chat/groups/' + groupId + '/messages', { method: 'POST', body: JSON.stringify({ body }) });
-  await openGroupChat(groupId);
+  if (!(await post('/api/chat/groups/' + groupId + '/messages', { body }, 'group:' + groupId))) return;
+  if (state.chatMode === 'group' && state.selectedGroupId === groupId) await openGroupChat(groupId);
 }
 
 function wireComposeTyping(inputEl, target) {

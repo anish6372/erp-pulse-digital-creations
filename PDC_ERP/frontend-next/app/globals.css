@@ -920,3 +920,11 @@ body.app.dark .t-blue{background:#1c2a4a}body.app.dark .t-green{background:#1630
 @media(max-width:1280px){.d2-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.r-three{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.r-chart,.r-two,.r-three{grid-template-columns:1fr}.tt-row{grid-template-columns:34px minmax(0,1fr) auto}.tt-row .prio,.tt-row .tt-due{display:none}}
 @media(max-width:640px){.d2-stats{grid-template-columns:1fr 1fr}.stat-foot{white-space:normal}}
+
+/* Chat fits the window: the list and the messages scroll on their own, the message box stays in view */
+.chat{height:max(420px,calc(100vh - 232px));min-height:0;grid-template-rows:minmax(0,1fr)}
+.chatList,.chatBody{min-height:0;min-width:0}
+.chatList{overflow-y:auto}
+.chatBody .messages{min-height:0}
+.chatBody .bubble{overflow-wrap:anywhere}
+@media(max-width:1050px){.chat{height:auto;grid-template-rows:auto}.chatList{max-height:34vh}.chatBody .messages{max-height:52vh}}

@@ -935,3 +935,11 @@ body.app.dark .t-blue{background:#1c2a4a}body.app.dark .t-green{background:#1630
 .post-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .post-play{position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.65);color:#fff;font-size:9px;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center}
 .post-media{display:block;max-width:100%;max-height:62vh;margin:0 auto;border-radius:10px;background:#000}
+
+/* Chat fits the window: the list and the messages scroll on their own, the message box stays in view */
+.chat{height:max(420px,calc(100vh - 232px));min-height:0;grid-template-rows:minmax(0,1fr)}
+.chatList,.chatBody{min-height:0;min-width:0}
+.chatList{overflow-y:auto}
+.chatBody .messages{min-height:0}
+.chatBody .bubble{overflow-wrap:anywhere}
+@media(max-width:1050px){.chat{height:auto;grid-template-rows:auto}.chatList{max-height:34vh}.chatBody .messages{max-height:52vh}}
