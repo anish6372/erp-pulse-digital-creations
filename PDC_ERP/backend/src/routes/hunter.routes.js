@@ -19,6 +19,7 @@ const { sendMailOrThrow, mailEnabled } = require('../utils/mailer');
 const cleanIg = (v) => (igHandle(v) ? '@' + igHandle(v) : String(v || '').trim());
 const { cached, invalidate } = require('../utils/cache');
 const jobs = require('../utils/jobs');
+const { outreachPaused, binLead } = require('./pulse.routes');
 
 const router = express.Router();
 const requireHunterAccess = requireAdminOrDept('Sales');
@@ -381,9 +382,9 @@ router.delete('/hunter/leads/:id', requireHunterAccess, (req, res) => {
   const id = Number(req.params.id);
   const row = db.prepare('SELECT * FROM hunter_leads WHERE id=?').get(id);
   if (!row) return res.status(404).json({ error: 'Not found' });
-  db.prepare('DELETE FROM hunter_leads WHERE id=?').run(id);
-  audit(req.user, 'DELETE', 'hunter_lead', id, row.name);
-  res.json({ ok: true });
+  // Kept in the Pulse AI recycle bin (with its messages) so it can be restored.
+  binLead(id, req.user, req.body?.reason || req.query.reason || '');
+  res.json({ ok: true, binned: true });
 });
 
 // ---------- approvals / tasks ----------
@@ -409,6 +410,7 @@ router.post('/hunter/touches/:id/send', requireHunterAccess, async (req, res) =>
   const t = db.prepare('SELECT t.*, l.email lead_email, l.phone lead_phone, l.instagram lead_instagram, l.name lead_name FROM hunter_touches t JOIN hunter_leads l ON l.id=t.lead_id WHERE t.id=?').get(id);
   if (!t) return res.status(404).json({ error: 'Not found' });
   if (t.status !== 'approved') return res.status(409).json({ error: 'Approve the message before sending it' });
+  if (outreachPaused()) return res.status(423).json({ error: 'Outreach is paused for everyone (Pulse AI). An Admin must resume it before anything is sent.' });
   const via = ['email', 'whatsapp', 'instagram'].includes(req.body?.via) ? req.body.via : null;
   if (!via) return res.status(400).json({ error: 'Choose email, whatsapp or instagram' });
   const to = via === 'email' ? (t.channel === 'email' && t.to_value) || t.lead_email : via === 'whatsapp' ? t.lead_phone || t.to_value : t.lead_instagram || t.to_value;

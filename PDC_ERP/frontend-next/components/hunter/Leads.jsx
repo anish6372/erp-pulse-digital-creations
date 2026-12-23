@@ -104,10 +104,10 @@ export function LeadDetail({ id, cfg, onClose, onChanged }) {
     }
   };
   const del = async () => {
-    if (!(await confirmDialog(`Delete ${l.name} from Client Hunter?`, { title: 'Delete Lead', confirmText: 'Delete', danger: true }))) return;
+    if (!(await confirmDialog(`Move ${l.name} to the recycle bin? You can restore it from Pulse AI.`, { title: 'Delete Lead', confirmText: 'Delete', danger: true }))) return;
     try {
       await api('/api/hunter/leads/' + id, { method: 'DELETE' });
-      toast('Lead deleted');
+      toast('Lead moved to the recycle bin (Pulse AI)');
       onChanged();
       onClose();
     } catch (e) {
