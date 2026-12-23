@@ -2,7 +2,7 @@
 export const ADMIN_SECTIONS = [
   { id: 'home', flat: true, label: 'Home', icon: 'dashboard', items: [['dashboard', 'dashboard', 'Dashboard']] },
   { id: 'workspace', label: 'Workspace', icon: 'briefcase', items: [['marketing', 'at', 'Social'], ['content', 'film', 'Content'], ['tasks', 'tasks', 'Tasks'], ['work', 'work', 'Daily Work'], ['deliverables', 'deliverables', 'Deliverables'], ['meetings', 'meetings', 'Meetings'], ['chat', 'chat', 'Chat']] },
-  { id: 'growth', label: 'Clients & Growth', icon: 'marketing', items: [['clients', 'clients', 'Clients'], ['leads', 'target', 'Leads'], ['hunter', 'radar', 'Client Hunter'], ['reports', 'report', 'Client Reports']] },
+  { id: 'growth', label: 'Clients & Growth', icon: 'marketing', items: [['clients', 'clients', 'Clients'], ['leads', 'target', 'Leads'], ['hunter', 'radar', 'Client Hunter'], ['pulse', 'radar', 'Pulse AI'], ['reports', 'report', 'Client Reports']] },
   { id: 'people', label: 'People & HR', icon: 'team', items: [['team', 'team', 'Team'], ['ats', 'ats', 'ATS'], ['onboarding', 'onboarding', 'Onboarding'], ['hrms', 'hrms', 'HRMS'], ['attendance', 'attendance', 'Attendance'], ['leaves', 'leaves', 'Leave Requests'], ['payroll', 'payroll', 'Payroll']] },
   { id: 'settings', flat: true, label: 'Settings', icon: 'settings', items: [['settings', 'settings', 'Settings']] },
 ];
@@ -43,6 +43,7 @@ export const TITLES = (admin) => ({
   marketing: 'Social',
   leads: 'Leads',
   hunter: 'Client Hunter',
+  pulse: 'Pulse AI',
   content: 'Content calendar',
   reports: 'Client report',
   settings: 'Settings',

@@ -24,6 +24,7 @@ const LOADERS = {
   leads: async () => (await import('../legacy/pages/leads.js')).renderLeads(),
   prospect: async () => (await import('../legacy/pages/prospect.js')).renderProspect(),
   content: async () => (await import('../legacy/pages/content.js')).renderContent(),
+  pulse: async () => (await import('../legacy/pages/pulse.js')).renderPulse(),
   reports: async () => (await import('../legacy/pages/clientReport.js')).renderClientReport(),
   settings: async () => (await import('../legacy/pages/settings.js')).renderSettings(),
 };

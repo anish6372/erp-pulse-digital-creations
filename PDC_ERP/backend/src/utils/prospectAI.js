@@ -119,6 +119,17 @@ function buildHunterUserMessage({ business_name, niche_label, city, website_url,
   return lines.filter(Boolean).join('\n');
 }
 
+// Lessons the team approved in Pulse AI. Loaded lazily so this file does not depend on the routes at start-up.
+function withRules(prompt) {
+  let rules = [];
+  try {
+    rules = require('../routes/pulse.routes').approvedRules();
+  } catch (e) {
+    rules = [];
+  }
+  return rules.length ? `${prompt}\n\nRules the team has approved (always follow them):\n${rules.map((r) => '- ' + r).join('\n')}` : prompt;
+}
+
 async function generateHunterReport({ userId, contacts, ...input }) {
   const available = {
     email: !!contacts.email,
@@ -128,7 +139,7 @@ async function generateHunterReport({ userId, contacts, ...input }) {
   };
   return callJson({
     feature: 'hunter_outreach',
-    system: HUNTER_SYSTEM_PROMPT,
+    system: withRules(HUNTER_SYSTEM_PROMPT),
     user: buildHunterUserMessage({ ...input, contacts: available }),
     validate: (o) => validateHunter(o, contacts),
     userId,

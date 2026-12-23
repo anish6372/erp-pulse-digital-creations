@@ -24,6 +24,7 @@ import { renderLeads } from './pages/leads.js';
 import { renderContent } from './pages/content.js';
 import { renderClientReport } from './pages/clientReport.js';
 import { renderHunter } from './pages/hunter.js';
+import { renderPulse } from './pages/pulse.js';
 
 // The menu is two levels: a rail of sections, and the screens inside the chosen section.
 // Each item is [page id, icon, label]. A `flat` section shows its screen directly, with no heading.
@@ -51,6 +52,7 @@ const ADMIN_SECTIONS = [
       ['clients', 'clients', 'Clients'],
       ['leads', 'target', 'Leads'],
       ['hunter', 'radar', 'Client Hunter'],
+      ['pulse', 'radar', 'Pulse AI'],
       ['reports', 'report', 'Client Reports'],
     ],
   },
@@ -131,6 +133,7 @@ const TITLES = (admin) => ({
   marketing: 'Social',
   leads: 'Leads',
   hunter: 'Client Hunter',
+  pulse: 'Pulse AI',
   content: 'Content calendar',
   reports: 'Client report',
   settings: 'Settings',
@@ -310,6 +313,7 @@ export async function renderPage(p) {
   if (p === 'marketing') await renderMarketing();
   if (p === 'leads') await renderLeads();
   if (p === 'hunter') await renderHunter();
+  if (p === 'pulse') await renderPulse();
   if (p === 'content') await renderContent();
   if (p === 'reports') await renderClientReport();
   if (p === 'settings') renderSettings();

@@ -650,6 +650,66 @@ try { db.exec("ALTER TABLE hunter_touches ADD COLUMN sent_via TEXT DEFAULT ''");
 try { db.exec("ALTER TABLE hunter_leads ADD COLUMN current_agency TEXT DEFAULT ''"); } catch (e) {}
 try { db.exec('ALTER TABLE hunter_leads ADD COLUMN budget INTEGER'); } catch (e) {}
 try { db.exec("ALTER TABLE hunter_leads ADD COLUMN services_needed TEXT DEFAULT ''"); } catch (e) {}
+// Pulse AI (business development control room) - built on the Client Hunter leads.
+// Recycle bin: a deleted lead is kept here whole (with its messages) so it can be restored.
+db.exec(`CREATE TABLE IF NOT EXISTS pulse_bin(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ lead_id INTEGER NOT NULL,
+ name TEXT NOT NULL,
+ snapshot TEXT NOT NULL,
+ reason TEXT DEFAULT '',
+ deleted_by INTEGER,
+ deleted_at TEXT NOT NULL
+);
+-- A request to change one field on a lead: old value, new value and the evidence, approved or rejected by a person.
+CREATE TABLE IF NOT EXISTS pulse_corrections(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ lead_id INTEGER NOT NULL,
+ field TEXT NOT NULL,
+ old_value TEXT DEFAULT '',
+ new_value TEXT DEFAULT '',
+ evidence TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending',
+ requested_by INTEGER,
+ reviewed_by INTEGER,
+ reviewed_at TEXT,
+ review_note TEXT DEFAULT '',
+ created_at TEXT NOT NULL
+);
+-- A reply from a prospect, sorted by simple rules; anything unclear goes to a person.
+CREATE TABLE IF NOT EXISTS pulse_replies(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ lead_id INTEGER NOT NULL,
+ channel TEXT DEFAULT 'email',
+ body TEXT NOT NULL,
+ category TEXT NOT NULL,
+ needs_human INTEGER NOT NULL DEFAULT 0,
+ stopped_followups INTEGER NOT NULL DEFAULT 0,
+ handled_by INTEGER,
+ handled_at TEXT,
+ logged_by INTEGER,
+ created_at TEXT NOT NULL
+);
+-- Facts read from a lead's own public website, each with the page it came from. Unknown = NOT FOUND.
+CREATE TABLE IF NOT EXISTS pulse_research(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ lead_id INTEGER NOT NULL,
+ fact TEXT NOT NULL,
+ value TEXT NOT NULL,
+ source TEXT DEFAULT '',
+ checked_by INTEGER,
+ checked_at TEXT NOT NULL
+);
+-- Lessons for the AI drafts. Only approved rules are used.
+CREATE TABLE IF NOT EXISTS pulse_rules(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ rule TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending',
+ suggested_by INTEGER,
+ reviewed_by INTEGER,
+ reviewed_at TEXT,
+ created_at TEXT NOT NULL
+)`);
 // Competitor agencies in the market: who they work with and roughly what they earn (entered by hand).
 db.exec(`CREATE TABLE IF NOT EXISTS hunter_agencies(
  id INTEGER PRIMARY KEY AUTOINCREMENT,

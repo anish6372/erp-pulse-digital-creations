@@ -683,11 +683,11 @@ async function openLeadDetail(id) {
     };
   }
   $('hdDelete').onclick = async () => {
-    const ok = await confirmDialog(`Delete ${l.name} from Client Hunter?`, { title: 'Delete Lead', confirmText: 'Delete', danger: true });
+    const ok = await confirmDialog(`Move ${l.name} to the recycle bin? You can restore it from Pulse AI.`, { title: 'Delete Lead', confirmText: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api('/api/hunter/leads/' + id, { method: 'DELETE' });
-      toast('Lead deleted');
+      toast('Lead moved to the recycle bin (Pulse AI)');
       closeModal();
       await loadTab();
     } catch (e) {
